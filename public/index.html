@@ -3,180 +3,248 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b3d91">
-<title>クロスけいさん機</title>
+<meta name="theme-color" content="#faf9f5">
+<title>クロス計算</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="style.css">
+<style>
+/* VOICE work: 毎日の拾い出しを相談しながら進める仕事道具
+   IDEA AIチャットアプリの会話。AI は道具を使って拾い出しを進め、書類は横のパネルに開く
+   PICTURE 会話の列と、右に開く拾い出し表
+   COLOUR 生成りの地、墨の文字、焼き土の差し色1つ、注意だけ赤
+   TYPE 見出しは明朝、本文と操作はゴシック。数字は桁そろえ
+   LAYOUT 左に現場一覧、中央720pxの会話、右に書類パネル。スマホは1列で一覧とパネルは重ねて開く */
+:root{color-scheme:light dark;
+--bg:light-dark(#faf9f5,#262624);--side:light-dark(#f3f1ea,#1f1e1d);--card:light-dark(#fff,#30302e);--ink:light-dark(#1f1e1b,#f5f4ef);--sub:light-dark(#6f6d66,#a8a59c);
+--line:light-dark(#e6e3d9,#3e3d39);--userbg:light-dark(#efece3,#383835);--accent:light-dark(#c4613f,#d97757);--onAccent:#fff;--hover:light-dark(rgb(0 0 0/.045),rgb(255 255 255/.06));
+--red:light-dark(#b42e2e,#f08080);--redBg:light-dark(#fbeaea,#3c2626);--ok:light-dark(#2f7a4f,#6cc492);
+--sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;--serif:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.75 var(--sans);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{height:100%;display:flex}
+/* 現場一覧 */
+.side{flex:none;width:272px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 12px max(12px,env(safe-area-inset-left,0px))}
+.side .top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 12px}
+.side .top b{font:600 17px/1.3 var(--serif)}
+.newchat{display:flex;color:inherit;text-decoration:none;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:none;font-size:16px;font-weight:600;text-align:left}
+.newchat:hover,.site:hover{background:var(--hover)}
+.newchat svg{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:2;stroke-linecap:round}
+.side h4{font-size:13px;color:var(--sub);font-weight:600;margin:18px 12px 6px}
+.sites{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.site{display:block;width:100%;min-height:40px;padding:8px 12px;border-radius:10px;border:0;background:none;text-align:left;font-size:15px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.site[aria-current=true]{background:var(--hover);font-weight:600}
+.side .foot{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:2px}
+.scrim{display:none}
+@media (max-width:899px){
+  .side{position:fixed;inset:0 auto 0 0;z-index:40;transform:translateX(-100%);transition:transform .2s;width:min(300px,86vw)}
+  .app.drawer .side{transform:none}
+  .app.drawer .scrim{display:block;position:fixed;inset:0;z-index:35;background:rgb(0 0 0/.3)}
+}
+@media (min-width:900px){.app.hideSide .side{display:none}}
+@media (prefers-reduced-motion:reduce){.side{transition:none}}
+/* 会話 */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.bar{flex:none;display:flex;align-items:center;gap:4px;min-height:52px;padding:env(safe-area-inset-top,0px) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+.bar h1{flex:1;margin:0;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.ib{flex:none;width:44px;height:44px;border-radius:10px;border:0;background:none;display:grid;place-items:center;color:var(--sub)}
+.ib:hover{background:var(--hover);color:var(--ink)}
+.ib svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tb{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:15px;font-weight:600;white-space:nowrap}
+.tb:hover{border-color:var(--sub)}
+.scroll{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.col{width:100%;max-width:768px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+@media (min-width:900px){.col{padding-left:32px;padding-right:32px}}
+.thread{display:flex;flex-direction:column;gap:28px;padding-block:16px 32px}
+.u{align-self:flex-end;max-width:min(85%,560px);display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.u .txt{background:var(--userbg);border-radius:18px;padding:10px 16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.u .pics{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.u .pics img{width:140px;height:105px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block}
+.a{display:flex;flex-direction:column;gap:12px}
+.md p{margin:0 0 .7em}.md p:last-child{margin-bottom:0}
+.md ul,.md ol{margin:0 0 .7em;padding-left:1.4em}.md li{margin:.15em 0}
+.md code{font-size:.9em;background:var(--userbg);padding:1px 6px;border-radius:5px}
+.md strong{font-weight:700}
+.ex{align-self:flex-start;display:inline-block;font-size:12px;font-weight:600;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-bottom:6px}
+.think{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:15px}
+.think i{width:14px;height:14px;border-radius:7px;background:var(--accent);animation:p 1.4s ease-in-out infinite}
+@keyframes p{50%{transform:scale(.55);opacity:.5}}
+@media (prefers-reduced-motion:reduce){.think i{animation:none}}
+.acts{display:flex;gap:2px;margin-left:-8px}
+.acts button{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border-radius:8px;border:0;background:none;color:var(--sub);font-size:14px}
+.acts button:hover{background:var(--hover);color:var(--ink)}
+.acts svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.u .acts{margin:0 -8px 0 0}
+.stopped{font-size:14px;color:var(--sub)}
+.err{font-size:15px;color:var(--red);background:var(--redBg);border-radius:10px;padding:8px 12px}
+/* 書類カード(会話の中) */
+.doc{display:flex;align-items:center;gap:14px;width:min(100%,460px);padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:left}
+.doc:hover{border-color:var(--sub)}
+.doc .ic{flex:none;width:44px;height:52px;border-radius:8px;background:var(--userbg);display:grid;place-items:center}
+.doc .ic svg{width:24px;height:24px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.doc .tt{flex:1;min-width:0}
+.doc .tt b{display:block;font-size:16px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc .tt span{display:block;font-size:14px;color:var(--sub);line-height:1.4;font-variant-numeric:tabular-nums}
+.doc .op{flex:none;font-size:14px;font-weight:600;color:var(--sub)}
+.sugs{display:flex;flex-wrap:wrap;gap:8px}
+.sugs button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:none;font-size:15px;text-align:left}
+.sugs button:hover{background:var(--hover)}
+/* 最初の画面 */
+.hello{padding-block:0 20px}
+.hello h2{margin:0;text-align:center;font:500 clamp(28px,4.4vw,40px)/1.3 var(--serif);letter-spacing:-.01em}
+/* 何もない現場では、挨拶と入力欄を画面の真ん中に並べる */
+/* 上半分の下端に挨拶、下半分の上端に入力欄。バーは上に残る */
+.main.fresh .scroll{flex:1 1 0;display:flex;flex-direction:column}
+/* justify-content:flex-end だと、はみ出した上の部分へスクロールできなくなる。auto の余白で下に寄せる */
+.main.fresh .thread{margin-top:auto}
+.main.fresh .dock{flex:1.25 1 0}
+.freshSugs{justify-content:center;margin-top:14px}
+.main:not(.fresh) .freshSugs{display:none}
+/* 入力欄 */
+.dock{flex:none;padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}
+.box{border:1px solid var(--line);border-radius:20px;background:var(--card);padding:10px 10px 8px 14px;box-shadow:0 2px 10px light-dark(rgb(0 0 0/.05),transparent)}
+.box:focus-within{border-color:var(--sub)}
+.box textarea{display:block;width:100%;min-height:28px;max-height:200px;resize:none;border:0;background:none;padding:4px 0;font-size:17px;line-height:1.6;outline:none}
+.tray{display:flex;gap:8px;padding:2px 0 8px}
+.tray:empty{display:none}
+.tray figure{position:relative;margin:0}
+.tray img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.tray button{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:13px;border:1px solid var(--line);background:var(--card);font-size:13px;line-height:1}
+.row{display:flex;align-items:center;gap:4px;margin-top:4px}
+.row .sp{flex:1}
+.add{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:none;display:grid;place-items:center;color:var(--sub)}
+.add svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.go{width:36px;height:36px;border-radius:10px;border:0;background:var(--accent);color:var(--onAccent);display:grid;place-items:center}
+.go svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.go:disabled{opacity:.35;cursor:default}
+.go.stop svg{fill:currentColor;stroke:none}
+.mic{width:36px;height:36px;border-radius:10px;border:0;background:none;display:grid;place-items:center;color:var(--sub)}
+.mic svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+.mic.on{color:var(--accent)}
+.fine{font-size:12px;color:var(--sub);text-align:center;margin:6px 0 0;line-height:1.5}
+.confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:15px}
+.confirm span{flex:1 1 12em}
+.confirm button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:none}
+.confirm .danger{border-color:transparent;background:var(--red);color:#fff}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* 書類パネル */
+.panel{flex:none;width:min(48%,620px);border-left:1px solid var(--line);background:var(--card);display:flex;flex-direction:column}
+@media (max-width:999px){.panel{position:fixed;inset:0;z-index:50;width:auto;border-left:0}}
+.ph{flex:none;display:flex;align-items:center;gap:6px;min-height:52px;padding:env(safe-area-inset-top,0px) 8px 0 20px;border-bottom:1px solid var(--line)}
+.ph h2{flex:1;margin:0;font:600 17px/1.3 var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{flex:none;display:flex;gap:4px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--line);scrollbar-width:none}
+.tabs button{flex:none;min-height:36px;padding:0 12px;border-radius:8px;border:0;background:none;font-size:15px;color:var(--sub);white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--userbg);color:var(--ink);font-weight:600}
+.pb{flex:1;overflow-y:auto;padding:16px 20px calc(28px + env(safe-area-inset-bottom,0px))}
+.pb h3{font-size:14px;color:var(--sub);font-weight:600;margin:22px 0 6px}
+.pb h3:first-child{margin-top:0}
+.rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line);line-height:1.5}
+.rows .t{font-weight:600}
+.rows .t small{font-weight:400;color:var(--sub);font-size:14px}
+.rows .q{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rows .q small{font-weight:400;color:var(--sub)}
+.rows .f{grid-column:1/-1;font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rows .bad{grid-column:1/-1;font-size:13px;color:var(--red);background:var(--redBg);border-radius:6px;padding:2px 8px;justify-self:start}
+.sum{display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:17px}
+.sum b{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pnote{font-size:14px;color:var(--sub);margin:10px 0 0;line-height:1.6}
+.copy{min-height:44px;margin-top:16px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:600}
+.copy:hover{background:var(--hover)}
+.checks{list-style:none;margin:0;padding:0}
+.checks li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);font-size:16px;line-height:1.55}
+.checks .mk{flex:none;width:22px;height:22px;margin-top:2px;border-radius:11px;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:var(--sub)}
+.checks .mk.ng{background:var(--red)}.checks .mk.ok{background:var(--ok)}
+.checks label{display:flex;gap:10px;align-items:flex-start;width:100%}
+.checks input{width:22px;height:22px;accent-color:var(--accent);flex:none;margin-top:2px}
+.form{display:grid;gap:10px}
+.fld{display:grid;grid-template-columns:minmax(0,1fr) 9em;gap:8px;align-items:center;font-size:16px;line-height:1.4}
+.fld input,.fld select{min-height:44px;width:100%;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
+.fld select{text-align:left}
+.fld small{display:block;font-size:13px;color:var(--sub)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{flex:1 1 10em;display:flex;gap:8px;align-items:center;min-height:44px;padding:4px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;line-height:1.4}
+.seg input{accent-color:var(--accent);width:20px;height:20px;flex:none}
+.empty{padding:40px 0;text-align:center;color:var(--sub)}
+
+/* エージェントが使った道具 */
+.steps{border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14px;color:var(--sub)}
+.steps summary{min-height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;cursor:pointer;list-style:none}
+.steps summary::-webkit-details-marker{display:none}
+.steps summary::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:2px}
+.steps[open] summary::before{transform:rotate(45deg)}
+.steps ol{margin:0;padding:0 12px 10px 34px;line-height:1.6}
+.steps li.bad{color:var(--red)}
+.live{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--sub)}
+.live div::before{content:"✓ ";color:var(--ok)}
+/* 最初の設定 */
+.setup{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:16px 18px;display:grid;gap:10px;font-size:15px;line-height:1.6}
+.setup b{font-size:16px}
+.setup ol{margin:0;padding-left:1.4em}
+.setup .go2{justify-self:start;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--accent);color:var(--onAccent);font-weight:600}
+.fld input[type=password],.fld input[type=text]{text-align:left}
+.fld.wide{grid-template-columns:1fr}
+.keyrow{display:flex;gap:8px}
+.keyrow input{flex:1}
+.keyrow button{flex:none;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;white-space:nowrap}
+.ok{color:var(--ok)}
+a{color:var(--accent)}
+</style>
 </head>
-<body data-fontsize="l">
-
-<header class="bar">
-  <button id="backBtn" class="bar-btn" hidden>◀ もどる</button>
-  <h1 id="barTitle">クロスけいさん機</h1>
-  <button id="fontBtn" class="bar-btn" title="文字の大きさ">あ<span class="big">あ</span></button>
-</header>
-
-<main>
-
-<!-- ============ ホーム ============ -->
-<section id="s-home" class="screen">
-  <p class="lead">かべがみが なんロール いるか、けいさんします。</p>
-
-  <button class="huge primary" data-go="photo">
-    <span class="num">1</span>
-    <span class="txt">しゃしんで はかる<small>ずめんを うつすだけ</small></span>
-  </button>
-
-  <button class="huge" data-go="items">
-    <span class="num">2</span>
-    <span class="txt">じぶんで いれる<small>よこはば と たかさ</small></span>
-  </button>
-
-  <div class="row2">
-    <button class="flat" data-go="history">きろく</button>
-    <button class="flat" data-go="settings">せってい</button>
-  </div>
-  <p id="offlineNote" class="note"></p>
-</section>
-
-<!-- ============ 写真 ============ -->
-<section id="s-photo" class="screen" hidden>
-  <p class="lead">ずめん(平面図・展開図)を うつしてください。</p>
-  <div class="tips">
-    <b>よく よめる とりかた</b>
-    <ol>
-      <li>寸法の 数字が <b>大きく</b> うつるまで 近づく</li>
-      <li><b>まっすぐ 真上</b>から とる</li>
-      <li><b>明るい</b>ところで。スマホの 影を 落とさない</li>
-    </ol>
-  </div>
-
-  <label class="huge primary as-label">
-    <span class="num">📷</span>
-    <span class="txt">しゃしんを とる<small>カメラが ひらきます</small></span>
-    <input id="camInput" type="file" accept="image/*" capture="environment" multiple hidden>
-  </label>
-
-  <label class="huge as-label">
-    <span class="num">🖼</span>
-    <span class="txt">アルバムから えらぶ</span>
-    <input id="fileInput" type="file" accept="image/*" multiple hidden>
-  </label>
-
-  <div id="shots" class="shots"></div>
-
-  <button id="readBtn" class="huge go" hidden>
-    <span class="num">🔍</span>
-    <span class="txt">すうじを よみとる<small>この スマホの 中だけで よみます</small></span>
-  </button>
-
-  <div id="readStatus" class="status" hidden></div>
-  <button class="flat" data-go="items">しゃしんを つかわずに いれる</button>
-</section>
-
-<!-- ============ 読み取った数字をえらぶ ============ -->
-<section id="s-pick" class="screen" hidden>
-  <div id="pickKinds" class="kindrow"></div>
-  <div id="pickAsk" class="ask"></div>
-  <button id="pickBack" class="flat" hidden>← ひとつ まえに もどる</button>
-  <button id="pickZoom" class="flat">🔍 しゃしんを 大きく みて えらぶ</button>
-  <div id="pickPhotos"></div>
-  <div id="pickNums" class="numgrid"></div>
-  <button id="pickManual" class="flat">この なかに ない → じぶんで いれる</button>
-  <button id="pickDone" class="huge go">
-    <span class="num">✓</span>
-    <span class="txt">えらび おわった</span>
-  </button>
-</section>
-
-<!-- ============ 面の一覧 ============ -->
-<section id="s-items" class="screen" hidden>
-  <div class="titlebar">
-    <input id="projTitle" class="titleinput" placeholder="げんば の なまえ(例: 山田さま邸 2F洋室)">
-  </div>
-
-  <div id="itemList" class="list"></div>
-
-  <div class="addgrid">
-    <button class="add" data-add="wall">＋ かべ</button>
-    <button class="add" data-add="ceiling">＋ てんじょう</button>
-    <button class="add" data-add="niche">＋ かざり棚</button>
-    <button class="add" data-add="cove">＋ 間接照明</button>
-  </div>
-
-  <button id="calcBtn" class="huge go sticky">
-    <span class="num">＝</span>
-    <span class="txt">けいさん する</span>
-  </button>
-</section>
-
-<!-- ============ 1面の入力 ============ -->
-<section id="s-form" class="screen" hidden>
-  <h2 id="formTitle" class="h2"></h2>
-  <div id="formBody"></div>
-  <button id="formOk" class="huge go sticky">
-    <span class="num">✓</span>
-    <span class="txt">これで よし</span>
-  </button>
-  <button id="formDelete" class="flat danger">この めんを けす</button>
-</section>
-
-<!-- ============ 結果 ============ -->
-<section id="s-result" class="screen" hidden>
-  <div id="resultMain" class="answer"></div>
-  <div id="resultWarn"></div>
-  <div id="resultProducts"></div>
-  <div id="resultSub" class="card"></div>
-
-  <details id="resultDetail" class="card">
-    <summary>うちわけ を みる</summary>
-    <div id="resultRows"></div>
-  </details>
-
-  <div class="row2">
-    <button id="speakBtn" class="flat">🔊 よみあげ</button>
-    <button id="copyBtn" class="flat">📋 コピー</button>
-  </div>
-  <div class="row2">
-    <button id="printBtn" class="flat">🖨 いんさつ</button>
-    <button id="saveBtn" class="flat">💾 ほぞん</button>
-  </div>
-  <button class="huge" data-go="items">すうじを なおす</button>
-</section>
-
-<!-- ============ 記録 ============ -->
-<section id="s-history" class="screen" hidden>
-  <div id="historyList" class="list"></div>
-</section>
-
-<!-- ============ 設定 ============ -->
-<section id="s-settings" class="screen" hidden>
-  <div id="settingsBody"></div>
-  <button id="resetBtn" class="flat danger">さいしょの せっていに もどす</button>
-</section>
-
-</main>
-
-<!-- 写真を大きく見て、数字を直接タップする -->
-<div id="viewer" class="viewer" hidden role="dialog" aria-modal="true" aria-labelledby="viewerAsk">
-  <div class="viewer-bar">
-    <div class="viewer-tools">
-      <button id="zoomOut" class="zoom-btn">− 小さく</button>
-      <button id="zoomIn" class="zoom-btn">＋ 大きく</button>
-      <button id="viewerClose" class="zoom-btn close">✕ とじる</button>
+<body>
+<div class="app" id="app">
+  <aside class="side" id="side" aria-label="現場の一覧">
+    <div class="top"><b>クロス計算</b>
+      <button class="ib" id="hideSide" type="button" aria-label="一覧を閉じる"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
     </div>
-    <div id="viewerAsk" class="viewer-ask"></div>
+    <button class="newchat" id="newSite" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新しい現場</button>
+    <h4>現場</h4>
+    <nav class="sites" id="sites"></nav>
+    <div class="foot">
+      <a class="newchat" href="classic.html"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>写真から数字を読む(AIなし)</a>
+      <button class="newchat" type="button" data-doc="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>AI・単価・設定</button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <div class="main" id="main">
+    <div class="bar">
+      <button class="ib" id="showSide" type="button" aria-label="現場の一覧"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+      <h1 id="title">新しい現場</h1>
+      <button class="ib" id="delSite" type="button" hidden aria-label="この現場を消す"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+      <button class="tb" id="docsBtn" type="button" hidden>拾い出し表</button>
+    </div>
+    <div class="scroll" id="scroll"><div class="col thread" id="thread"></div></div>
+    <div class="dock"><div class="col">
+      <div class="confirm" id="confirm" hidden><span id="confirmText"></span><button type="button" id="cancelC">やめる</button><button type="button" class="danger" id="okC">消す</button></div>
+      <form class="box" id="form">
+        <div class="tray" id="tray"></div>
+        <label for="msg" class="vh">メッセージ</label>
+        <textarea id="msg" rows="1" placeholder="図面のこと、寸法、なんでも"></textarea>
+        <div class="row">
+          <label class="add" id="addBtn" title="図面の写真"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="vh">図面の写真を添える</span><input id="pic" type="file" accept="image/*" multiple class="vh"></label>
+          <span class="sp"></span>
+          <button class="mic" id="mic" type="button" hidden aria-label="声で入力"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <button class="go" id="go" type="submit" aria-label="送る" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        </div>
+      </form>
+      <div class="sugs freshSugs" id="freshSugs"></div>
+      <p class="fine" id="fine">数量と金額はページが計算します。AI の読み取りは必ず確かめてください。</p>
+    </div></div>
   </div>
-  <div id="viewerBody" class="viewer-body"></div>
+
+  <section class="panel" id="panel" hidden aria-label="書類">
+    <div class="ph"><h2 id="ptitle">書類</h2>
+      <button class="ib" id="closePanel" type="button" aria-label="書類を閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="pb" id="pb"></div>
+  </section>
 </div>
 
-<!-- 印刷用(発注メモ) -->
-<div id="printArea" aria-hidden="true"></div>
-
-<div id="toast" class="toast" hidden></div>
-
-<script type="module" src="app.js"></script>
+<script type="module" src="agent-ui.js"></script>
 </body>
 </html>
