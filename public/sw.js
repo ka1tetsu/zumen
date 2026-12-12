@@ -1,18 +1,19 @@
 /*
  * オフライン対応と、更新の配り方。
  *
+ * ・AI の API(よその会社)への通信は、ここでは触らない(下の fetch で同じ origin 以外は素通し)。
  * ・画面(HTML / JS / CSS)は「ネット優先」。電波があれば毎回最新版を取りにいき、
  *   3秒で返事がなければキャッシュで開く。こうしないと、一度開いたスマホに
  *   新しい版が永久に届かない(以前の版はキャッシュ優先で、実際そうなっていた)。
  * ・OCR の一式(vendor/、約10MB)は中身が変わらないので「キャッシュ優先」。
  *   入れ替えたときは VENDOR_CACHE の名前を変える(テストで VERSIONS.json と突き合わせている)。
  */
-const SHELL_CACHE = 'kurosu-shell-v3';
+const SHELL_CACHE = 'kurosu-shell-v4';
 const VENDOR_CACHE = 'kurosu-vendor-tesseract-7.0.0';
 const NETWORK_TIMEOUT_MS = 3000;
 
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'engine.js', 'ocr.js', 'ocr-parse.js',
-  'ocr-image.js', 'manifest.webmanifest', 'icon.svg'];
+const SHELL = ['./', 'index.html', 'agent-ui.js', 'agent-core.js', 'takeoff.js', 'engine.js',
+  'classic.html', 'style.css', 'app.js', 'ocr.js', 'ocr-parse.js', 'ocr-image.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
