@@ -19,8 +19,9 @@ const FILES = [
   // SIMD が使える端末用と、使えない古い端末用。実際に落ちてくるのはどちらか一方だけ。
   ['node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js'],
   ['node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js', 'tesseract-core-lstm.wasm.js'],
-  // 数字しか読まないので、英語の学習データだけでよい(日本語は 3 倍以上重い)
+  // 図面は数字しか読まないので、英語の学習データを使う。見本帳は「タテ」「ヨコ」を見分けるので、日本語のほう
   ['node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz', 'lang/eng.traineddata.gz'],
+  ['node_modules/@tesseract.js-data/jpn/4.0.0_best_int/jpn.traineddata.gz', 'lang/jpn.traineddata.gz'],
 ];
 
 fs.mkdirSync(path.join(dest, 'lang'), { recursive: true });
@@ -43,6 +44,7 @@ const versions = {
   'tesseract.js': JSON.parse(fs.readFileSync(path.join(root, 'node_modules/tesseract.js/package.json'))).version,
   'tesseract.js-core': JSON.parse(fs.readFileSync(path.join(root, 'node_modules/tesseract.js-core/package.json'))).version,
   '@tesseract.js-data/eng': JSON.parse(fs.readFileSync(path.join(root, 'node_modules/@tesseract.js-data/eng/package.json'))).version,
+  '@tesseract.js-data/jpn': JSON.parse(fs.readFileSync(path.join(root, 'node_modules/@tesseract.js-data/jpn/package.json'))).version,
 };
 fs.writeFileSync(path.join(dest, 'VERSIONS.json'), `${JSON.stringify(versions, null, 2)}\n`);
 console.log('VERSIONS.json:', JSON.stringify(versions));

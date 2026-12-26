@@ -7,12 +7,12 @@
  * ・OCR の一式(vendor/、約10MB)は中身が変わらないので「キャッシュ優先」。
  *   入れ替えたときは VENDOR_CACHE の名前を変える(テストで VERSIONS.json と突き合わせている)。
  */
-const SHELL_CACHE = 'kurosu-shell-v7';
+const SHELL_CACHE = 'kurosu-shell-v8';
 const VENDOR_CACHE = 'kurosu-vendor-tesseract-7.0.0';
 const NETWORK_TIMEOUT_MS = 3000;
 
 const SHELL = ['./', 'index.html', 'photo.css', 'photo-ui.js', 'reading.js', 'takeoff.js', 'engine.js',
-  'classic.html', 'style.css', 'app.js', 'ocr.js', 'ocr-parse.js', 'ocr-image.js', 'manifest.webmanifest', 'icon.svg',
+  'classic.html', 'style.css', 'app.js', 'ocr.js', 'ocr-parse.js', 'ocr-image.js', 'label-parse.js', 'manifest.webmanifest', 'icon.svg',
   'icon-192.png'];
 
 self.addEventListener('install', (e) => {

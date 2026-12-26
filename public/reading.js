@@ -76,11 +76,29 @@ export function uniqueName(name, taken) {
   for (let i = 2; ; i++) if (!taken.has(`${base}${i}`)) return `${base}${i}`;
 }
 
+/** 品番の書き方をそろえる(全角・小文字・空き・いろいろな横棒) */
+export const cleanCode = (s) => String(s || '').normalize('NFKC').toUpperCase().replace(/[\u2010-\u2015\u2212\u30fc]/g, '-').replace(/\s+/g, '').slice(0, 20);
+/** 品番を覚えるときの鍵。「RE-55613」と「RE55613」は同じものとみなす */
+export const codeKey = (s) => cleanCode(s).replace(/-/g, '');
+/** 見本帳の「64.0」(cm)を mm にする。読めない・ありえない数字は NaN、空は 0 */
+export function cmToMm(s) {
+  const t = String(s || '').normalize('NFKC').replace(/cm/i, '').trim();
+  if (!t) return 0;
+  const n = /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+  return n <= 400 ? Math.round(n * 10) : NaN;
+}
+export const cm = (mm) => String(Math.round(mm) / 10);
+/** 「タテ64cm ヨコ92cm ステップ」 */
+export const repeatText = (p) => [p.tateMm ? `タテ${cm(p.tateMm)}cm` : '', p.yokoMm ? `ヨコ${cm(p.yokoMm)}cm` : '', p.step ? 'ステップ' : ''].filter(Boolean).join(' ');
+
 /** LINE などに送る文 */
-export function shareText(rooms, t, mat, spare) {
+export function shareText(rooms, t, mat, spare, pattern) {
   const lines = rooms.filter((r) => !missing(r).length).map((r) => {
     const size = r.wallOnly ? `幅${r.perimeterMm} 高さ${r.chMm}` : `${r.wMm}×${r.dMm} 天井高${r.chMm}${r.ceiling.on === false ? ' 天井なし' : ''}`;
     return `${r.name} ${size}${r.count > 1 ? ` ×${r.count}` : ''}`;
   });
-  return [`クロス ${t.m}m(${mat.rollLenMm / 1000}m巻 ${t.rolls}本)`, ...lines, `${mat.name.split(' /')[0]}・予備${spare}%込み・窓とドアは引いていません`].join('\n');
+  const need = pattern
+    ? t.groups.map((g) => `${g.name} ${g.m}m(${mat.rollLenMm / 1000}m巻 ${g.rolls}本)${g.pattern ? ` 柄リピート ${repeatText(pattern)}` : ''}`)
+    : [`クロス ${t.m}m(${mat.rollLenMm / 1000}m巻 ${t.rolls}本)`];
+  return [...need, ...lines, `${mat.name.split(' /')[0]}・予備${spare}%込み・窓とドアは引いていません`].join('\n');
 }

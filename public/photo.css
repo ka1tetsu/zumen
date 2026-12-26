@@ -81,6 +81,8 @@ h2 { font-size: 1rem; font-weight: 700; }
 .hero .big b { font-size: 5rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .hero .big span { font-size: 1.75rem; font-weight: 800; }
 .hero .rolls { font-size: 1.25rem; font-weight: 700; }
+.hero .patnote { margin-top: 4px; color: var(--sub); font-size: 1rem; line-height: 1.5; }
+.hero .linkbtn { display: block; }
 .hero.lack .big b { font-size: 1.75rem; line-height: 1.4; letter-spacing: 0; }
 .check { margin: 12px 0 16px; padding: 12px 16px; border-radius: 12px; background: var(--soft); font-weight: 700; line-height: 1.5; }
 .photo #zoom { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; background: var(--soft); overflow: hidden; }
@@ -130,6 +132,21 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 .sheet.one .f input { font-size: 2rem; min-height: 64px; }
 .err { margin: 0 0 12px; color: var(--red); font-weight: 700; }
 .del { display: block; margin: 8px auto 0; color: var(--red); }
+.f.long { grid-template-columns: minmax(0, 1fr) auto; }
+.f.long small { display: block; color: var(--sub); font-size: .9375rem; font-weight: 400; }
+.f.code { grid-template-columns: 3em minmax(0, 1fr); }
+.f.long input[type=checkbox] { margin: 0; }
+.btn.shootlabel { margin: 0 0 8px; }
+#patRead { margin: 16px 0; font-size: 1.125rem; }
+.lead { color: var(--sub); font-size: 1rem; }
+.codes { margin: 4px 0 20px; border-top: 1px solid var(--line); }
+.codes li { border-bottom: 1px solid var(--line); }
+.codes button { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; width: 100%; min-height: 56px; padding: 10px 0; border: 0; background: none; text-align: left; }
+.codes b { font-weight: 800; }
+.codes span { color: var(--sub); font-size: 1rem; }
+.say { line-height: 1.5; }
+.links { display: flex; flex-wrap: wrap; column-gap: 24px; }
+.links a { display: inline-flex; align-items: center; min-height: 48px; color: inherit; font-weight: 700; text-underline-offset: 4px; }
 .radios label { display: flex; align-items: center; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--line); }
 .radios input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); }
 

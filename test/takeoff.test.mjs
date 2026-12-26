@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checks, cleanRoom, order, quote, settings0, snapshot, takeoff } from '../public/takeoff.js';
+import { checks, cleanRoom, cuts, order, quote, settings0, snapshot, takeoff } from '../public/takeoff.js';
 
 // SITE BOARD「材料の拾い出しのやり方4段階」の例の洋室:
 // 内法 3,640×2,730、天井高 2,400、扉 800×2,000、窓 1,600×1,100
@@ -109,3 +109,15 @@ test('拾い出しのまとめ(会話に出すカード)', () => {
 });
 
 const r2 = (x) => Math.round(x * 100) / 100;
+
+test('柄もの: 洋室の壁だけ柄合わせ、天井は無地のまま別に出す(手計算と同じ)', () => {
+  const room = yoshitsu({ wall: {}, ceiling: { on: true }, floor: null, baseboard: false, mawari: false });
+  const need = (pattern) => order(site([room], { pattern })).list.map((g) => [r2(g.raw), g.qty]);
+  // 周長12.74m ÷ 0.9 → 15枚。天井は 2.73÷0.9 → 4枚 × 3.74m = 14.96m、予備5%で 16m
+  assert.deepEqual(need(undefined), [[52.46, 56]]);
+  assert.deepEqual(need({ code: 'A', tateMm: 640, yokoMm: 920 }), [[38.4, 41], [14.96, 16]]);              // 15 × 2.56
+  assert.deepEqual(need({ code: 'A', tateMm: 640, yokoMm: 920, step: true }), [[43.2, 46], [14.96, 16]]);  // 15 × 2.88
+  assert.deepEqual(need({ code: 'A', tateMm: 640, yokoMm: 530 }), [[64, 68], [14.96, 16]]);                // 12.74÷0.53 → 25 × 2.56
+  assert.deepEqual(need({ code: 'A', tateMm: 640, yokoMm: 920, ceiling: true }), [[53.76, 57]]);           // 天井 4 × 3.84 = 15.36
+  assert.deepEqual(cuts(site([room], { pattern: { code: 'A', tateMm: 640, yokoMm: 530 } }), room), { drops: 25, cutMm: 2560, widthMm: 530, narrow: true });
+});

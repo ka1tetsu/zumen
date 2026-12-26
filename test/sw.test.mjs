@@ -49,7 +49,9 @@ test('画面のスクリプトが、ブラウザの大事な名前を上書き�
 test('写真も数字も外に送らない(画面のどこにも、よそへの通信と API キーが無い)', () => {
   const dir = new URL('../public/', import.meta.url);
   for (const f of fs.readdirSync(dir).filter((x) => /\.(js|html)$/.test(x))) {
-    const s = fs.readFileSync(new URL(f, dir), 'utf8').replace(/http:\/\/www\.w3\.org\/\S+/g, '');
+    const s = fs.readFileSync(new URL(f, dir), 'utf8').replace(/http:\/\/www\.w3\.org\/\S+/g, '')
+      // 品番をメーカーの公式ページで見るためのリンク。押した人のブラウザで開くだけで、アプリからは読みにいかない
+      .replace(/https:\/\/(www\.sangetsu\.co\.jp|sincol-group\.jp)\/product/g, '');
     assert.doesNotMatch(s, /https?:\/\//, `${f} によその住所がある`);
     assert.doesNotMatch(s, /method:\s*['"]POST|Authorization|XMLHttpRequest|sendBeacon|WebSocket/, `${f} が何かを送ろうとしている`);
     assert.doesNotMatch(s, /\bAI\b/, `${f} に AI の文言が残っている`);

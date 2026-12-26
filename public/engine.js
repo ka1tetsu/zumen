@@ -55,12 +55,34 @@ export function effectiveWidth(material, overlapMm) {
 }
 
 /**
+ * ヨコのリピートを見て、柄がつながる1枚の幅を返す。
+ *
+ * となりの1枚は、柄が続くところまで寄せて張る。だから1枚ごとに進める幅は、ヨコのリピートの倍数になる。
+ * ・ヨコ 92 や 46 のように材料の幅にちょうど収まる柄は、寄せなくてよい → 無地と同じ
+ * ・ヨコ 53 のように半端が出る柄は、半端のぶんが重なって捨てになる → 53cm ずつしか進めない
+ * ・ヨコが材料の幅より大きい柄は、寄せて合わせようがない → 無地と同じ
+ * カタログの数字は mm 単位で丸めてあるので、1リピートにつき 1mm と、幅の 5mm の差は「ちょうど」とみなす。
+ */
+export function patternWidth(material, effWidth, repeatXMm) {
+  const W = material.widthMm;
+  if (!repeatXMm || repeatXMm <= 0) return effWidth;
+  const near = Math.round(W / repeatXMm);
+  if (near >= 1 && Math.abs(near * repeatXMm - W) <= 5 + near) return effWidth;
+  const n = Math.floor(W / repeatXMm);
+  return n < 1 ? effWidth : Math.min(effWidth, n * repeatXMm);
+}
+
+/**
  * 1枚(1ドロップ)の必要な長さ。
  * 柄のリピートがあるときは、リピートの倍数まで切り上げる(柄合わせ)。
+ *
+ * ステップ(となりの1枚が、タテのリピートの半分ずれる柄)は、頭の位置を半分ずつずらしながら切っていくので、
+ * 1枚ごとに「リピートの倍数 + 半分」を使う。
  */
-export function dropLength(heightMm, { trimMm, repeatMm }) {
+export function dropLength(heightMm, { trimMm, repeatMm, stepped }) {
   const raw = heightMm + trimMm;
   if (!repeatMm || repeatMm <= 0) return raw;
+  if (stepped) return (Math.max(0, Math.ceil(raw / repeatMm - 0.5)) + 0.5) * repeatMm;
   return Math.ceil(raw / repeatMm) * repeatMm;
 }
 
@@ -84,7 +106,7 @@ function subtractBands(from, to, bands) {
  * openings は [{ name, x, y, w, h }]。x は壁の左端からの距離、y は床からの高さ(下端)。
  */
 export function calcWall(item, ctx) {
-  const { effWidth, trimMm, repeatMm, minPieceMm, deductOpenings } = ctx;
+  const { effWidth, trimMm, repeatMm, stepped, minPieceMm, deductOpenings } = ctx;
   const widthMm = Math.max(0, item.widthMm || 0);
   const heightMm = Math.max(0, item.heightMm || 0);
   const count = Math.max(1, item.count || 1);
@@ -122,7 +144,7 @@ export function calcWall(item, ctx) {
     notes.push('柄合わせがあるので、窓やドアの上下も通しで拾っています');
   }
 
-  const perSet = pieces.reduce((sum, p) => sum + dropLength(p.heightMm, { trimMm, repeatMm }), 0);
+  const perSet = pieces.reduce((sum, p) => sum + dropLength(p.heightMm, { trimMm, repeatMm, stepped }), 0);
   const openingArea = openings.reduce((s, op) => s + (op.w || 0) * (op.h || 0), 0);
   const areaMm2 = Math.max(0, widthMm * heightMm - openingArea) * count;
   // ジョイント延長の目安:縦のジョイント + 天井際と巾木際
@@ -246,7 +268,7 @@ function countCorners(faces, D) {
  * 展開幅(見付け + 内部の立ち上がり + 天井の見込み)の帯を、材料の幅から何本取れるかで計算する。
  */
 export function calcCove(item, ctx) {
-  const { effWidth, coveTrimMm, trimMm, repeatMm } = ctx;
+  const { effWidth, coveTrimMm, trimMm, repeatMm, stepped } = ctx;
   const L = Math.max(0, item.lengthMm || 0);
   const devMm = Math.max(0, item.developMm || 0);
   const count = Math.max(1, item.count || 1);
@@ -262,7 +284,7 @@ export function calcCove(item, ctx) {
   if (stripWidth > effWidth) {
     // 帯が材料の幅に入らない。ふつうの壁と同じように、丈を取って張る。
     const dropCount = Math.ceil(totalRunMm / effWidth);
-    const lengthMm = dropCount * dropLength(devMm, { trimMm, repeatMm });
+    const lengthMm = dropCount * dropLength(devMm, { trimMm, repeatMm, stepped });
     notes.push('展開幅が材料の幅より大きいので、ふつうの壁と同じ取り方で計算しました');
     return { lengthMm, drops: dropCount, pieces: [], areaMm2, jointMm: totalRunMm * 2, notes, perRoll: 0 };
   }

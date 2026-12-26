@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeRoom, missing, roomFromNumbers, shareText, uniqueName } from '../public/reading.js';
+import { cleanCode, cmToMm, codeKey, makeRoom, missing, repeatText, roomFromNumbers, shareText, uniqueName } from '../public/reading.js';
 import { order, settings0, takeoff } from '../public/takeoff.js';
 import { MATERIALS } from '../public/engine.js';
 
@@ -67,4 +67,14 @@ test('同じ名前の部屋には番号を付ける', () => {
 test('送る文に、数量と寸法と条件が入る', () => {
   const t = shareText([makeRoom({ name: '洋室', wMm: 3640, dMm: 2730, chMm: 2400 })], { m: 56, rolls: 2 }, MATERIALS[0], 5);
   assert.equal(t, 'クロス 56m(50m巻 2本)\n洋室 3640×2730 天井高2400\n国産 幅92cm・予備5%込み・窓とドアは引いていません');
+});
+
+test('品番: 全角・小文字・空き・横棒をそろえ、横棒の有る無しは同じ品番とみなす', () => {
+  assert.equal(cleanCode(' ｒｅ５５６１３ '), 'RE55613'); assert.equal(cleanCode('lw－85'), 'LW-85');
+  assert.equal(codeKey('RE-55613'), codeKey('re 55613'));
+});
+test('柄の寸法: cm で読む。mm のまま打った大きすぎる数字は受け付けない', () => {
+  assert.equal(cmToMm('64.0'), 640); assert.equal(cmToMm('３２．１cm'), 321); assert.equal(cmToMm(''), 0);
+  assert.ok(Number.isNaN(cmToMm('640'))); assert.ok(Number.isNaN(cmToMm('たて')));
+  assert.equal(repeatText({ tateMm: 321, yokoMm: 925, step: true }), 'タテ32.1cm ヨコ92.5cm ステップ');
 });

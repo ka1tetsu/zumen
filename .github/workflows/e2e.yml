@@ -24,7 +24,7 @@ jobs:
       - run: npm run e2e
         env:
           PW_CHANNEL: chrome
-      - run: node bench/plans.mjs && node bench/run.mjs
+      - run: node bench/plans.mjs && node bench/labels.mjs && node bench/run.mjs
         if: always()
         env:
           PW_CHANNEL: chrome

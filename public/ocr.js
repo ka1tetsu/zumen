@@ -174,10 +174,27 @@ export async function readNumbers(photos, onProgress, options = {}) {
   return all;
 }
 
+/**
+ * 見本帳のラベルを読んで、行ごとの文字を返す。大きさを変えて2回読み、食いちがいは呼び出し側で見る。
+ * 「タテ」「ヨコ」を見分けるために日本語の学習データを使う。たまにしか使わないので、読み終わったら片づける
+ */
+export async function readLabelTexts(photo) {
+  await loadScript(`${BASE}tesseract.min.js`);
+  const core = hasSimd() ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js';
+  const worker = await window.Tesseract.createWorker('jpn', 1, { workerPath: `${BASE}worker.min.js`, corePath: `${BASE}${core}`, langPath: `${BASE}lang`, gzip: true });
+  try {
+    await worker.setParameters({ tessedit_pageseg_mode: '6' });
+    const base = normalizeIllumination(await toCanvas(photo.dataUrl));
+    const texts = [];
+    for (const k of [1, 0.6]) texts.push((await worker.recognize(k === 1 ? base : scaleCanvas(base, k))).data.text);
+    return texts;
+  } finally { worker.terminate().catch(() => {}); }
+}
+
 /** 圏外でも読めるように、一式を先に取っておく(Service Worker がキャッシュする)。動かしはしない */
 export async function warm() {
   const core = hasSimd() ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js';
-  for (const f of ['tesseract.min.js', 'worker.min.js', core, 'lang/eng.traineddata.gz']) await fetch(`${BASE}${f}`);
+  for (const f of ['tesseract.min.js', 'worker.min.js', core, 'lang/eng.traineddata.gz', 'lang/jpn.traineddata.gz']) await fetch(`${BASE}${f}`);
 }
 
 /** 使い終わったら片づける(メモリの少ない端末のため) */

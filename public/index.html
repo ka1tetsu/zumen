@@ -60,9 +60,12 @@
     </div>
     <div id="done">
       <div id="hero" class="hero" aria-live="polite">
-        <p class="what">いるクロス</p>
+        <p id="what" class="what">いるクロス</p>
         <p class="big"><b id="meters"></b><span>m</span></p>
         <p id="rolls" class="rolls"></p>
+        <p id="other" class="rolls" hidden></p>
+        <p id="patNote" class="patnote" hidden></p>
+        <button id="pat" class="linkbtn" type="button"></button>
         <button id="mat" class="linkbtn" type="button"></button>
       </div>
       <p id="check" class="check"></p>
@@ -86,6 +89,7 @@
 
 <input id="camera" type="file" accept="image/*" capture="environment" hidden>
 <input id="file" type="file" accept="image/*" hidden>
+<input id="labelCam" type="file" accept="image/*" capture="environment" hidden>
 
 <!-- 部屋の寸法 -->
 <dialog id="roomDlg" class="sheet" tabindex="-1" aria-labelledby="roomDlgTitle">
@@ -123,6 +127,43 @@
     <label class="f" for="spare"><span>予備</span><select id="spare"></select><i>%</i></label>
   </div>
   <button id="matOk" class="btn strong wide" type="button">閉じる</button>
+</dialog>
+
+<!-- 柄ものの品番 -->
+<dialog id="patDlg" class="sheet" tabindex="-1" aria-labelledby="patDlgTitle">
+  <form id="patForm" method="dialog" novalidate>
+    <h2 id="patDlgTitle">柄の品番</h2>
+    <div id="patOld" hidden>
+      <p class="lead">前に使った品番</p>
+      <ul id="patList" class="codes"></ul>
+      <p class="lead">ほかの品番</p>
+    </div>
+    <button id="patShoot" class="btn wide shootlabel" type="button">見本帳を撮る</button>
+    <p id="patRead" class="readmsg" role="status" hidden>読んでいます</p>
+    <img id="patPic" class="dlgpic" alt="撮った見本帳" hidden>
+    <div class="fields">
+      <label class="f code" for="pC"><span>品番</span><input id="pC" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next"></label>
+    </div>
+    <p id="patSay" class="say" role="status"></p>
+    <p id="patLinks" class="links" hidden>
+      <a id="lkS" target="_blank" rel="noopener noreferrer">株式会社サンゲツ</a>
+      <a id="lkC" target="_blank" rel="noopener noreferrer">シンコール</a>
+    </p>
+    <div class="fields">
+      <label class="f" for="pV"><span>タテ</span><input id="pV" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next"><i>cm</i></label>
+      <label class="f" for="pH"><span>ヨコ</span><input id="pH" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"><i>cm</i></label>
+      <label class="f tick long" for="pS"><span>ステップ<small>となりと半分ずれる柄</small></span><input id="pS" type="checkbox"></label>
+      <label class="f tick long" for="pT"><span>天井にも張る</span><input id="pT" type="checkbox"></label>
+    </div>
+    <div class="stick">
+      <p id="patErr" class="err" role="alert" hidden></p>
+      <div class="two">
+        <button id="patCancel" class="btn" type="button">閉じる</button>
+        <button id="patOk" class="btn strong" type="submit">決定</button>
+      </div>
+    </div>
+    <button id="patOff" class="linkbtn del" type="button">無地にもどす</button>
+  </form>
 </dialog>
 
 <!-- 写真を大きく -->

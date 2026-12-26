@@ -13,6 +13,7 @@ import {
   findMaterial,
   formatOrderText,
   packPieces,
+  patternWidth,
 } from '../public/engine.js';
 
 const ctxFor = (over = {}) => {
@@ -204,4 +205,27 @@ test('発注メモにロール数と内訳が入る', () => {
   assert.ok(text.includes('山田様邸'));
   assert.ok(text.includes('ロール'));
   assert.ok(text.includes('飾り棚'));
+});
+
+/* ===== 柄合わせ。手計算の例との突き合わせ ===== */
+const w920 = findMaterial('w920');
+test('柄: 販売店の手計算の例(幅53 リピート30、壁 360×240)と同じ 7枚 × 270cm = 18.9m', () => {
+  // 必要な長さの計算例(kabegamikakumei の公開ページ): 360÷53→7、(240+10)÷30→9、9×30=270、7×270=1890
+  const r = calcWall({ widthMm: 3600, heightMm: 2400 }, { ...DEFAULTS, effWidth: 530, repeatMm: 300 });
+  assert.equal(r.drops, 7); assert.equal(r.lengthMm, 18900);
+});
+test('ステップ: 頭の位置を半分ずつずらして、順に切っていった長さと同じ', () => {
+  // 手で切るとおりに: n枚目は、奇数枚目なら柄の頭、偶数枚目なら柄の半分のところから切り始める
+  const byHand = (raw, V, n) => { let end = 0, start0 = 0; for (let i = 0; i < n; i++) { let s = (i % 2) * V / 2; while (s < end) s += V; if (i === 0) start0 = s; end = s + raw; } let s = (n % 2) * V / 2; while (s < end) s += V; return s - start0; };
+  for (const V of [320, 530, 640, 900, 920]) for (const h of [900, 2300, 2400, 2700]) {
+    const raw = h + 100, n = 10, L = dropLength(h, { trimMm: 100, repeatMm: V, stepped: true });
+    assert.equal(L * n, byHand(raw, V, n), `タテ${V} 高さ${h}`); assert.ok(L >= raw);
+  }
+  assert.equal(dropLength(2400, { trimMm: 100, repeatMm: 640, stepped: true }), 2880); // 2500 → 3.5回=2240 では足りず 4.5回
+  assert.equal(dropLength(2400, { trimMm: 100, repeatMm: 640 }), 2560);
+});
+test('ヨコ: 幅に収まる柄は無地と同じ、半端が出る柄だけ1枚の幅が減る', () => {
+  const pw = (y) => patternWidth(w920, 900, y);
+  for (const y of [0, 920, 460, 925, 230, 307, 306, 184, 115, 1840]) assert.equal(pw(y), 900, `ヨコ${y}`);
+  assert.equal(pw(530), 530); assert.equal(pw(640), 640); assert.equal(pw(400), 800); assert.equal(pw(350), 700);
 });

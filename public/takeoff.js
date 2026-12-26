@@ -9,7 +9,7 @@
  * どの関数も「現場」の状態 st を受け取るだけで、画面には触らない(テストからも呼ぶため)。
  * st = { site: {name, reform}, rooms: [...], settings: {...} }
  */
-import { DEFAULTS, MATERIALS, calcCeiling, calcCove, calcNiche, calcWall, effectiveWidth, findMaterial } from './engine.js';
+import { DEFAULTS, MATERIALS, calcCeiling, calcCove, calcNiche, calcWall, dropLength, effectiveWidth, findMaterial, patternWidth } from './engine.js';
 
 export const PRICE0 = { mass: 1000, high: 1300, cf: 3000, tile: null, carpet: null, haba: null, mawari: null, remove: null, base: null, yojo: null, misc: null, tmMass: 400, tmHigh: 475, perDay: 50 };
 export const settings0 = () => ({ materialId: 'w920', repeatMm: 0, spare: 5, spareOther: 5, deduct: 'public', mode: 'zaiko', price: { ...PRICE0 } });
@@ -75,22 +75,38 @@ function cctx(st) {
   return { ...DEFAULTS, repeatMm: num(st.settings.repeatMm), material, effWidth: effectiveWidth(material, DEFAULTS.overlapMm) };
 }
 
+/**
+ * 柄ものの品番が決まっているときの、壁と天井それぞれの計算の条件。
+ * settings.pattern = { code, tateMm, yokoMm, step, ceiling }。天井は、同じ柄を張ると言われたときだけ柄合わせをする
+ */
+function surfaces(st) {
+  const plain = cctx(st), p = st.settings.pattern;
+  if (!p) return { plain, wall: plain, ceiling: plain };
+  const pat = { ...plain, repeatMm: num(p.tateMm), stepped: !!p.step, effWidth: patternWidth(plain.material, plain.effWidth, num(p.yokoMm)) };
+  return { plain, wall: pat, ceiling: p.ceiling ? pat : plain };
+}
+/** 壁の切り出し: 何mを何枚切るか、1枚で進める幅はいくつか */
+export function cuts(st, r) {
+  const c = surfaces(st).wall, w = calcWall({ widthMm: geom(r).P, heightMm: r.chMm, count: r.count || 1 }, c);
+  return { drops: w.drops, cutMm: w.drops ? w.lengthMm / w.drops : 0, widthMm: c.effWidth, narrow: c.effWidth < surfaces(st).plain.effWidth };
+}
+
 /* 発注: 割増はここで1回だけ掛ける(拾い出しの数量には掛けない) */
 export function order(st) {
-  const ctx = cctx(st), groups = new Map(), warn = [];
+  const on = surfaces(st), ctx = on.wall, top = on.ceiling, groups = new Map(), warn = [], P = st.settings.pattern;
   const add = (key, label, unit, v, conv) => { const g = groups.get(key) || { label, unit, raw: 0, conv }; g.raw += v; groups.set(key, g); };
   for (const r of st.rooms) {
     const c = r.count || 1, g = geom(r);
-    const code = (f) => (f && f.code) || '品番未定';
+    const code = (f) => (P && (f === r.wall || P.ceiling) ? P.code || '柄' : (f && f.code) || '品番未定');
     if (g.P && r.chMm) add(`c:${code(r.wall)}`, `クロス ${code(r.wall)}`, 'm', calcWall({ widthMm: g.P, heightMm: r.chMm, count: c }, ctx).lengthMm / 1000, 'cloth');
     if (r.ceiling && r.ceiling.on !== false && g.area) {
-      const len = r.wMm && r.dMm ? calcCeiling({ widthMm: r.wMm, heightMm: r.dMm, count: c }, ctx).lengthMm
-        : Math.ceil((Math.sqrt(g.area) * 1000) / ctx.effWidth) * (Math.sqrt(g.area) * 1000 + ctx.trimMm) * c;
+      const len = r.wMm && r.dMm ? calcCeiling({ widthMm: r.wMm, heightMm: r.dMm, count: c }, top).lengthMm
+        : Math.ceil((Math.sqrt(g.area) * 1000) / top.effWidth) * dropLength(Math.sqrt(g.area) * 1000, top) * c;
       add(`c:${code(r.ceiling)}`, `クロス ${code(r.ceiling)}`, 'm', len / 1000, 'cloth');
     }
     for (const x of r.extras || []) {
       if (x.kind === 'niche' && x.wMm && x.hMm) add(`c:${code(r.wall)}`, `クロス ${code(r.wall)}`, 'm', calcNiche({ widthMm: x.wMm, heightMm: x.hMm, depthMm: x.dMm, count: x.count || 1 }, ctx).lengthMm / 1000, 'cloth');
-      if (x.kind === 'cove' && x.lengthMm && x.developMm) add(`c:${code(r.ceiling || r.wall)}`, `クロス ${code(r.ceiling || r.wall)}`, 'm', calcCove({ lengthMm: x.lengthMm, developMm: x.developMm, count: x.count || 1 }, ctx).lengthMm / 1000, 'cloth');
+      if (x.kind === 'cove' && x.lengthMm && x.developMm) add(`c:${code(r.ceiling || r.wall)}`, `クロス ${code(r.ceiling || r.wall)}`, 'm', calcCove({ lengthMm: x.lengthMm, developMm: x.developMm, count: x.count || 1 }, r.ceiling ? top : ctx).lengthMm / 1000, 'cloth');
     }
     if (r.floor && r.floor.type === 'cf' && g.area) {
       let m;

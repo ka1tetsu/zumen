@@ -10,6 +10,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drawBlank, drawPlan } from './drawings.mjs';
+import { LABELS, drawLabel } from './labels.mjs';
 
 const { chromium, devices } = await import('playwright');
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -130,6 +131,8 @@ await scene('圏外でも、開いて撮って結果が出る。手入力もで�
   assert.equal(await k.meters(), '56');
   await k.tap('#addRoom'); await k.page.locator('#fW').fill('1820'); await k.page.locator('#fD').fill('910'); await k.tap('#roomOk');
   await k.page.locator('.rooms li').nth(1).waitFor(); assert.notEqual(await k.meters(), '56');
+  await k.tap('#pat'); await k.shoot('#patShoot', await drawLabel(k.page, LABELS[0]));
+  await k.page.waitForFunction(() => document.getElementById('pV').value === '64', null, { timeout: 40000 });
 });
 
 await scene('寸法の無い写真でも行き止まりにならない', async (k) => {
@@ -179,6 +182,59 @@ await scene('飾り棚・間接照明の画面に行って、戻れる', async (
   await k.page.goBack(); await k.page.locator('#shoot').waitFor();
 });
 
+await scene('柄もの: 品番と柄の寸法を1度入れると、次からは品番を押すだけで出る', async (k) => {
+  await k.shoot('#shoot', await drawPlan(k.page)); await k.result(); await k.shot('20_柄の入口');
+  await k.tap('#pat'); await k.page.waitForTimeout(100); await k.shot('21_品番が空');
+  assert.equal(await k.page.locator('#patLinks').isVisible(), false);
+  await k.tap('#patOk'); assert.match(await k.page.locator('#patErr').innerText(), /品番/);
+  await k.page.locator('#pC').fill('ｔｅｓｔ－００１'); await k.page.locator('#patLinks').waitFor();
+  assert.equal(await k.page.locator('#lkS').getAttribute('href'), 'https://www.sangetsu.co.jp/product/detail/TEST-001/');
+  await k.page.locator('#pC').focus(); await k.page.keyboard.press('Enter'); assert.equal(await k.page.evaluate(() => document.activeElement.id), 'pV');
+  await k.page.keyboard.type('640'); await k.page.keyboard.press('Enter'); await k.page.keyboard.type('92'); await k.page.keyboard.press('Enter');
+  assert.match(await k.page.locator('#patErr').innerText(), /cm/);
+  await k.page.locator('#pV').fill('64.0'); await k.fits('品番'); await k.shot('22_品番を入れた');
+  assert.equal(await k.page.locator('#patErr').isVisible(), false);
+  const full = k.page.viewportSize(); await k.page.setViewportSize({ width: full.width, height: 480 });
+  const ok = await k.page.locator('#patOk').boundingBox(); assert.ok(ok.y + ok.height <= 480, '決定が隠れている'); await k.page.setViewportSize(full);
+  await k.tap('#patOk'); await k.page.locator('#patDlg').waitFor({ state: 'hidden' });
+  // 手計算: 12.74m ÷ 0.9 → 15枚 × 2.56m = 38.4m、予備5%で 41m。無地なら 15 × 2.5 → 40m。天井は 16m
+  assert.equal(await k.meters(), '41'); assert.match(await k.page.locator('#other').innerText(), /16m/);
+  assert.match(await k.page.locator('#patNote').innerText(), /1m 多く/); assert.match(await k.page.locator('.rooms').innerText(), /2\.56m を 15枚/);
+  assert.match(await k.page.locator('#pat').innerText(), /タテ64cm ヨコ92cm/);
+  await k.fits('柄の結果'); await k.shot('23_柄の結果');
+  // 直す: ステップと天井
+  await k.tap('#pat'); assert.equal(await k.page.locator('#pV').inputValue(), '64'); await k.page.locator('#pS').check(); await k.page.locator('#pH').fill('53'); await k.tap('#patOk');
+  await k.page.locator('#patDlg').waitFor({ state: 'hidden' }); assert.match(await k.page.locator('#patNote').innerText(), /53cm/); await k.shot('24_ヨコが合わない柄');
+  await k.page.goBack(); await k.page.locator('#s-home').waitFor(); await k.shot('25_前の計算_柄');
+  // 次の現場: 最初は無地。品番を押すだけで柄の計算になる
+  await k.page.reload(); await k.shoot('#shoot', await drawPlan(k.page)); await k.result(); assert.equal(await k.meters(), '56');
+  await k.tap('#pat'); await k.page.waitForTimeout(100); await k.fits('前に使った品番'); await k.shot('26_前に使った品番');
+  await k.tap('#patList button'); await k.page.locator('#patDlg').waitFor({ state: 'hidden' }); assert.match(await k.page.locator('#what').innerText(), /TEST-001/);
+  await k.tap('#pat'); await k.tap('#patOff'); await k.page.locator('#patDlg').waitFor({ state: 'hidden' }); assert.equal(await k.meters(), '56');
+  // 打っても、覚えた寸法が入る。別の品番に打ちかえたら、前の寸法は残らない
+  await k.tap('#pat'); await k.page.locator('#pC').fill('test001'); assert.equal(await k.page.locator('#pH').inputValue(), '53');
+  await k.page.locator('#pC').fill('test002'); assert.equal(await k.page.locator('#pH').inputValue(), '');
+  await k.page.goBack(); await k.page.locator('#patDlg').waitFor({ state: 'hidden' }); assert.ok(await k.page.locator('#s-result').isVisible());
+});
+
+await scene('見本帳を撮ると、品番と柄の寸法が入る(図面から数えて4回)', async (k) => {
+  await k.shoot('#shoot', await drawPlan(k.page)); await k.result();
+  await k.tap('#pat'); await k.page.waitForTimeout(100); await k.fits('品番'); await k.shot('28_見本帳を撮る');
+  await k.shoot('#patShoot', await drawLabel(k.page, LABELS[0])); await k.page.locator('#patRead').waitFor(); await k.shot('29_見本帳を読んでいる');
+  await k.page.waitForFunction(() => document.getElementById('patSay').textContent.includes('見本帳と同じか'), null, { timeout: 40000 });
+  assert.deepEqual([await k.page.locator('#pC').inputValue(), await k.page.locator('#pV').inputValue(), await k.page.locator('#pH').inputValue()], ['TX10245', '64', '92']);
+  await k.fits('見本帳を読んだ'); await k.shot('30_見本帳を読んだ');
+  await k.tap('#patOk'); await k.page.locator('#patDlg').waitFor({ state: 'hidden' }); assert.equal(await k.meters(), '41'); assert.equal(k.taps(), 4);
+  // 寸法の書いてないラベルと、何も写っていない写真では、数字を作らずに、入れてもらう
+  await k.tap('#pat'); await k.tap('#patOff'); await k.page.locator('#patDlg').waitFor({ state: 'hidden' }); await k.tap('#pat');
+  await k.shoot('#patShoot', await drawLabel(k.page, LABELS[7])); await k.page.waitForFunction(() => /タテとヨコが読めません/.test(document.getElementById('patSay').textContent), null, { timeout: 40000 });
+  assert.equal(await k.page.locator('#pV').inputValue(), ''); await k.shot('31_一部だけ読めた');
+  await k.shoot('#patShoot', await drawBlank(k.page)); await k.page.waitForFunction(() => /^読めませんでした/.test(document.getElementById('patSay').textContent), null, { timeout: 40000 });
+  // 読んでいる途中で戻っても、あとから勝手に入らない
+  await k.shoot('#patShoot', await drawLabel(k.page, LABELS[0])); await k.page.goBack(); await k.page.locator('#patDlg').waitFor({ state: 'hidden' });
+  await k.tap('#pat'); await k.page.waitForTimeout(3000); assert.equal(await k.page.locator('#pC').inputValue(), ''); assert.ok(await k.page.locator('#patOk').isEnabled());
+});
+
 const longRoom = async (k) => {
   await k.shoot('#shoot', await drawPlan(k.page)); await k.result(); await k.tap('.rooms .edit');
   await k.page.locator('#fName').fill('ウォークインクローゼット兼書斎スペース'); await k.page.locator('#fW').fill('13640'); await k.page.locator('#fD').fill('12730'); await k.page.locator('#fN').selectOption('12');
@@ -192,6 +248,8 @@ await scene('小さい画面で長い名前・大きい数字でも崩れない'
 await scene('文字を大きくした端末・暗い画面でも読める', async (k) => {
   await k.page.addStyleTag({ content: 'html{font-size:150%}' });
   await k.fits('最初'); await k.shot('17_大きい文字の最初'); await longRoom(k);
+  await k.tap('#pat'); await k.page.locator('#pC').fill('TEST-12345'); await k.page.locator('#pV').fill('32.1'); await k.page.locator('#pH').fill('92.5'); await k.page.locator('#pS').check();
+  await k.fits('大きい文字の品番'); await k.shot('27_大きい文字の品番'); await k.tap('#patOk'); await k.page.locator('#patDlg').waitFor({ state: 'hidden' }); await k.fits('大きい文字の柄の結果');
   await k.page.screenshot({ path: path.join(shots, '18_大きい文字の結果.jpg'), type: 'jpeg', quality: 55, scale: 'css', fullPage: true });
 }, { colorScheme: 'dark' });
 

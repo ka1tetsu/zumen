@@ -7,9 +7,10 @@
  * 数量は必ず takeoff.js が計算する。
  */
 import { MATERIALS } from './engine.js';
-import { order, settings0, takeoff } from './takeoff.js';
-import { makeRoom, missing, roomFromNumbers, shareText, uniqueName } from './reading.js';
+import { cuts, order, settings0, takeoff } from './takeoff.js';
+import { cleanCode, cm, cmToMm, codeKey, makeRoom, missing, repeatText, roomFromNumbers, shareText, uniqueName } from './reading.js';
 import { toMm } from './ocr-parse.js';
+import { parseLabel } from './label-parse.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -17,10 +18,10 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 /* ===== 保存(この端末の中だけ) ===== */
 const KEY = 'kurosu-photo.v1';
 const KEEP = 20;
-let store = { jobs: [], settings: { materialId: 'w920', spare: 5 } };
+let store = { jobs: [], settings: { materialId: 'w920', spare: 5 }, codes: [] };   // codes: 前に入れた品番と柄の寸法。新しい順
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || 'null');
-  if (s && Array.isArray(s.jobs)) store = { ...store, ...s, settings: { ...store.settings, ...s.settings } };
+  if (s && Array.isArray(s.jobs)) store = { ...store, ...s, settings: { ...store.settings, ...s.settings }, codes: Array.isArray(s.codes) ? s.codes : [] };
 } catch { /* 読めなくても、まっさらで動く */ }
 // 前の版で貼った API キーが残っていれば、キーだけ消しておく
 try {
@@ -37,7 +38,7 @@ function save() {
 
 /* ===== 画面の行き来。Android の「戻る」で前の画面に戻る ===== */
 let screenNow = 'home';
-let job = null;          // { id, ts, rooms, pic }
+let job = null;          // { id, ts, rooms, pic, pattern }
 let fullPic = '';        // 今回撮った写真(大きいまま。保存はしない)
 let failText = '';
 let openDialog = null;
@@ -79,11 +80,13 @@ window.addEventListener('popstate', () => {
 $('back').onclick = goHome;
 
 /* ===== 最初の画面 ===== */
-const stateOf = (rooms) => ({ site: { name: '', reform: false }, rooms, settings: { ...settings0(), ...store.settings } });
-function total(rooms) {
+const stateOf = (rooms, pattern) => ({ site: { name: '', reform: false }, rooms, settings: { ...settings0(), ...store.settings, pattern } });
+/** groups は、柄ものが先頭。天井に別のクロスを張るときだけ 2 つになる */
+function total(rooms, pattern) {
   const ok = rooms.filter((r) => !missing(r).length);
-  const cloth = order(stateOf(ok)).list.filter((g) => g.conv === 'cloth');
-  return { m: cloth.reduce((a, g) => a + g.qty, 0), rolls: cloth.reduce((a, g) => a + g.rolls, 0) };
+  const groups = order(stateOf(ok, pattern)).list.filter((g) => g.conv === 'cloth')
+    .map((g, i) => ({ name: pattern && !i ? pattern.code : '天井の無地', pattern: !!pattern && !i, m: g.qty, rolls: g.rolls }));
+  return { groups, m: groups.reduce((a, g) => a + g.m, 0), rolls: groups.reduce((a, g) => a + g.rolls, 0) };
 }
 function renderHome() {
   $('title').textContent = 'クロス計算';
@@ -95,7 +98,7 @@ function renderHome() {
     const b = el('button'); b.type = 'button';
     const n = el('span', 'n', j.rooms.map((r) => r.name).join('、'));
     n.append(el('small', null, new Date(j.ts).toLocaleDateString('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })));
-    b.append(n, el('span', 'q', `${total(j.rooms).m} m`));
+    b.append(n, el('span', 'q', `${total(j.rooms, j.pattern).groups.map((g) => g.m).join(' + ') || 0} m`));
     b.onclick = () => { job = j; fullPic = ''; failText = ''; go('result'); };
     const li = el('li'); li.append(b); ul.append(li);
   }
@@ -188,13 +191,18 @@ function renderResult() {
   if (!rooms.length) return;
 
   const lacks = rooms.filter((r) => missing(r).length);
-  const t = total(rooms); const mat = MATERIALS.find((m) => m.id === store.settings.materialId) || MATERIALS[0];
+  const pt = job.pattern; const t = total(rooms, pt); const main = t.groups[0] || { m: 0, rolls: 0 }; const mat = MATERIALS.find((m) => m.id === store.settings.materialId) || MATERIALS[0];
   const none = lacks.length === rooms.length;
   $('hero').classList.toggle('lack', none);
   $('hero').querySelector('.big span').hidden = none;
-  $('meters').textContent = none ? '寸法が足りません' : String(t.m);
+  $('meters').textContent = none ? '寸法が足りません' : String(main.m);
+  $('what').textContent = pt ? `柄 ${pt.code}` : 'いるクロス';
   $('rolls').hidden = none;
-  $('rolls').textContent = `${mat.rollLenMm / 1000}m巻なら ${t.rolls}本${lacks.length ? `(${lacks.map((r) => r.name).join('、')}は入っていません)` : ''}`;
+  $('rolls').textContent = `${mat.rollLenMm / 1000}m巻なら ${main.rolls}本${lacks.length ? `(${lacks.map((r) => r.name).join('、')}は入っていません)` : ''}`;
+  const more = t.groups[1];
+  $('other').hidden = none || !more;
+  if (more) $('other').textContent = `ほかに天井の無地 ${more.m}m(${more.rolls}本)`;
+  renderPattern(rooms.filter((r) => !missing(r).length), pt, main.m);
   $('mat').textContent = `${mat.name.split(' /')[0]}・予備${store.settings.spare}%込み`;
 
   const read = rooms.some((r) => !r.typed);
@@ -204,7 +212,7 @@ function renderResult() {
   if (fullPic || job.pic) $('pic').src = fullPic || job.pic;
 
   const ul = $('rooms'); ul.replaceChildren();
-  const rows = takeoff(stateOf(rooms)).rows;
+  const st = stateOf(rooms, pt); const rows = takeoff(st).rows;
   let at = 0;
   for (const r of rooms) {
     const lack = missing(r);
@@ -221,6 +229,7 @@ function renderResult() {
     // takeoff の行は部屋の順に並ぶ(壁は必ず1行、天井は張るときだけ)
     const wallRow = rows[at++]; const ceilRow = rows[at] && rows[at].part === '天井' ? rows[at++] : null;
     if (!lack.length) b.append(el('p', 'area', `壁 ${wallRow.qty}㎡${ceilRow ? `  天井 ${ceilRow.qty}㎡` : ''}`));
+    if (!lack.length && pt) { const c = cuts(st, r); b.append(el('p', 'area', `壁は ${(c.cutMm / 1000).toFixed(2)}m を ${c.drops}枚`)); }
     b.onclick = (e) => { const d = e.target.closest('[data-field]'); editRoom(r, d && d.dataset.field); };   // 押した数字の欄が開く
     const li = el('li'); li.append(b); ul.append(li);
   }
@@ -344,6 +353,118 @@ $('mat').onclick = () => {
 };
 $('matOk').onclick = closeDlg;
 
+/* ===== 柄ものの品番 =====
+ * メーカーのサイトは中身の転載を断っているので、寸法の表は持たない。見本帳か公式ページの数字を1度だけ入れてもらい、
+ * 次からは品番だけで出す。覚えるのはこの端末の中だけ */
+const KEEP_CODES = 200;
+const SITES = {
+  lkS: (c) => `https://www.sangetsu.co.jp/product/detail/${encodeURIComponent(c)}/`,
+  lkC: (c) => `https://sincol-group.jp/products/search/detail/${encodeURIComponent(c)}`,
+};
+/** 結果の下に出す、柄合わせの説明。無地で張ったときとの差は、同じ部屋で計算しなおして出す */
+function renderPattern(rooms, p, m) {
+  $('pat').textContent = p ? `柄リピート ${repeatText(p)}` : '柄ものは品番を入れる';
+  const note = $('patNote'); note.hidden = !p || !rooms.length;
+  if (note.hidden) return;
+  const flat = total(rooms, { ...p, tateMm: 0, yokoMm: 0, step: false }).groups[0].m;
+  const c = cuts(stateOf(rooms, p), rooms[0]);
+  note.textContent = [m > flat ? `柄合わせで ${m - flat}m 多くなっています。` : '柄合わせで増える分はありません。',
+    c.narrow ? `ヨコの柄が幅に合わないので、1枚で ${cm(c.widthMm)}cm ずつ進みます。` : ''].join('');
+}
+const findCode = (s) => { const k = codeKey(s); return k ? store.codes.find((x) => codeKey(x.code) === k) : null; };
+let filled = '';   // 覚えていた寸法を入れた品番。品番を打ちなおしたら、入れた寸法は消す
+function syncCode() {
+  const code = cleanCode($('pC').value); const known = findCode(code);
+  if (known && filled !== known.code) {
+    $('pV').value = known.tateMm ? cm(known.tateMm) : ''; $('pH').value = known.yokoMm ? cm(known.yokoMm) : ''; $('pS').checked = !!known.step;
+    filled = known.code;
+  } else if (!known && filled) { $('pV').value = ''; $('pH').value = ''; $('pS').checked = false; filled = ''; }
+  const link = !known && /^[A-Z0-9-]{4,}$/.test(code) && /\d/.test(code);
+  $('patSay').textContent = labelSay || (known ? '前に入れた寸法が入っています。' : `見本帳の「リピート」を入れてください。${link ? 'メーカーのページでも見られます。' : ''}`);
+  $('patLinks').hidden = !link || !!($('pV').value && $('pH').value && labelSay);
+  if (link) for (const id of Object.keys(SITES)) $(id).href = SITES[id](code);
+}
+$('pC').addEventListener('input', () => { labelSay = ''; syncCode(); });
+$('patForm').addEventListener('input', (e) => { $('patErr').hidden = true; e.target.classList.remove('bad'); });
+/* 見本帳のラベルを撮って、品番とリピートを入れる。読むのは端末の中。決めるのは人(決定を押すまで計算には使わない) */
+let labelSay = ''; let labelRun = 0;
+$('patShoot').onclick = () => pick($('labelCam'));
+$('labelCam').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const run = ++labelRun; const gone = () => run !== labelRun || openDialog !== $('patDlg');
+  labelSay = ''; $('patErr').hidden = true; $('patRead').hidden = false; $('patShoot').disabled = true; $('patOk').disabled = true;
+  let got = null;
+  try {
+    const pic = await shrink(file, 2000, 0.9); if (gone()) return;
+    $('patPic').src = pic.dataUrl; $('patPic').hidden = false;
+    const { readLabelTexts } = await import('./ocr.js');
+    got = parseLabel(await readLabelTexts(pic));
+  } catch { /* 開けない写真・圏外で一式が無いときは、下で手で入れてもらう */ }
+  if (gone()) return;
+  labelIdle();
+  const hit = got && (got.code || got.tateMm || got.yokoMm);
+  if (hit) {
+    if (got.code) $('pC').value = got.code;
+    for (const id of ['pV', 'pH']) $(id).value = '';
+    $('pS').checked = false; filled = ''; syncCode();   // 前に入れた品番なら、覚えている寸法が先に入る
+    if (got.tateMm) $('pV').value = cm(got.tateMm);
+    if (got.yokoMm) $('pH').value = cm(got.yokoMm);
+    if (got.step) $('pS').checked = true;
+  }
+  const lack = [['pC', '品番'], ['pV', 'タテ'], ['pH', 'ヨコ']].filter(([id]) => !$(id).value);
+  labelSay = !hit ? '読めませんでした。近づけて撮るか、数字を入れてください。'
+    : lack.length ? `${lack.map(([, t]) => t).join('と')}が読めませんでした。入れてください。` : '見本帳と同じか、見てください。';
+  syncCode();
+  $('patDlg').scrollTop = 0;
+});
+function labelIdle() { $('patRead').hidden = true; $('patShoot').disabled = false; $('patOk').disabled = false; }
+function setPattern(p) {
+  afterClose = () => { job.pattern = p; save(); renderResult(); window.scrollTo(0, 0); };
+  closeDlg();
+}
+$('pat').onclick = () => {
+  const p = job.pattern; const ul = $('patList'); ul.replaceChildren();
+  for (const x of store.codes.slice(0, 5)) {
+    const b = el('button'); b.type = 'button'; b.append(el('b', null, x.code), el('span', null, repeatText(x)));
+    b.onclick = () => { remember(x); setPattern({ ...x, ceiling: !!(p && p.ceiling) }); };
+    const li = el('li'); li.append(b); ul.append(li);
+  }
+  labelSay = ''; labelRun++; labelIdle(); $('patPic').hidden = true;
+  $('patOld').hidden = !!p || !store.codes.length;
+  $('patOff').hidden = !p; $('patErr').hidden = true;
+  for (const id of ['pC', 'pV', 'pH']) { $(id).value = ''; $(id).classList.remove('bad'); }
+  $('pS').checked = false; $('pT').checked = !!(p && p.ceiling); filled = '';
+  if (p) {
+    $('pC').value = p.code; $('pV').value = p.tateMm ? cm(p.tateMm) : ''; $('pH').value = p.yokoMm ? cm(p.yokoMm) : ''; $('pS').checked = p.step;
+    filled = (findCode(p.code) || {}).code || '';
+  }
+  syncCode(); openDlg($('patDlg'));
+  $('patDlg').focus();
+};
+function remember(x) {
+  store.codes = [{ code: x.code, tateMm: x.tateMm, yokoMm: x.yokoMm, step: x.step }, ...store.codes.filter((c) => codeKey(c.code) !== codeKey(x.code))].slice(0, KEEP_CODES);
+}
+$('patForm').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const next = { pC: 'pV', pV: 'pH' }[e.target.id];
+  if (next && !(e.target.id === 'pC' && filled)) { e.preventDefault(); $(next).focus(); }
+});
+$('patForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const x = { code: cleanCode($('pC').value), tateMm: cmToMm($('pV').value), yokoMm: cmToMm($('pH').value), step: $('pS').checked };
+  const bad = [];
+  if (!x.code) bad.push(['pC', '品番を入れてください']);
+  if (Number.isNaN(x.tateMm) || Number.isNaN(x.yokoMm)) bad.push([Number.isNaN(x.tateMm) ? 'pV' : 'pH', '数字を確かめてください(単位は cm)']);
+  else if (!x.tateMm) bad.push(['pV', 'タテの数字を入れてください']);
+  for (const id of ['pC', 'pV', 'pH']) $(id).classList.toggle('bad', bad.some(([b]) => b === id));
+  $('patErr').hidden = !bad.length;
+  if (bad.length) { $('patErr').textContent = bad[0][1]; $(bad[0][0]).focus(); return; }
+  remember(x);
+  setPattern({ ...x, ceiling: $('pT').checked });
+});
+$('patCancel').onclick = closeDlg;
+$('patOff').onclick = () => setPattern(undefined);
+
 /* ===== 写真を大きく ===== */
 $('zoom').onclick = $('zoom2').onclick = () => { $('bigPic').src = fullPic || job.pic; setZoom(false); openDlg($('picDlg')); };
 function setZoom(on) { document.querySelector('.picscroll').classList.toggle('x2', on); $('picBig').textContent = on ? '全体を見る' : 'もっと大きく'; }
@@ -353,7 +474,7 @@ $('picClose').onclick = closeDlg;
 /* ===== 結果を送る(LINE などを選ぶ画面を出す。無い端末ではコピー) ===== */
 $('share').onclick = async () => {
   const mat = MATERIALS.find((m) => m.id === store.settings.materialId) || MATERIALS[0];
-  const text = shareText(job.rooms, total(job.rooms), mat, store.settings.spare);
+  const text = shareText(job.rooms, total(job.rooms, job.pattern), mat, store.settings.spare, job.pattern);
   const say = (t) => { $('share').textContent = t; setTimeout(() => { $('share').textContent = '結果を送る'; }, 2000); };
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text); say('コピーしました'); } catch { say('送れませんでした'); }
