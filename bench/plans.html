@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+import { readNumbers } from './ocr.js'; import { roomFromNumbers } from './reading.js';
+window.read = async (dataUrl, width, height, options) => { const t = performance.now(); const nums = await readNumbers([{ dataUrl, width, height }], null, options); const r = roomFromNumbers(nums);
+  return { ms: performance.now() - t, nums: nums.map((n) => `${n.isHeight ? 'CH' : ''}${n.mm}${n.rotated ? '縦' : ''}`), got: r && (r.wallOnly ? [r.perimeterMm, 0, r.chMm] : [r.wMm, r.dMm, r.chMm]) }; };
+window.ready = true;
+</script>

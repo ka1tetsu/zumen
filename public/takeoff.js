@@ -6,7 +6,7 @@
  * ・天井と床は床面積。巾木は周長から扉の幅だけ引く(窓は引かない)。廻り縁は周長
  * ・見積は設計数量、発注は割増と定尺を入れた数量。割増は発注のところで1回だけ掛ける
  *
- * どの関数も「現場」の状態 st を受け取るだけで、画面には触らない(テストと、AI のツールから呼ぶため)。
+ * どの関数も「現場」の状態 st を受け取るだけで、画面には触らない(テストからも呼ぶため)。
  * st = { site: {name, reform}, rooms: [...], settings: {...} }
  */
 import { DEFAULTS, MATERIALS, calcCeiling, calcCove, calcNiche, calcWall, effectiveWidth, findMaterial } from './engine.js';
@@ -188,19 +188,3 @@ export function cleanRoom(x, prev) {
     extras: Array.isArray(x.extras) ? x.extras.slice(0, 10).map((e) => ({ kind: e.kind === 'cove' ? 'cove' : 'niche', name: String(e.name || '').slice(0, 20), wMm: num(e.wMm), hMm: num(e.hMm), dMm: num(e.dMm), lengthMm: num(e.lengthMm), developMm: num(e.developMm), count: Math.max(1, num(e.count) || 1) })) : [],
     confidence: ['high', 'medium', 'low'].includes(x.confidence) ? x.confidence : 'medium', note: String(x.note || '').slice(0, 60) };
 }
-
-
-/* AI が使えないとき: 「洋室 3640 2730 2400」「トイレ 2帖」を手元で読む */
-export function localReply(st, text) {
-  const t = text.replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248));
-  const name = (t.match(/^[^\d]*/)[0].replace(/[帖畳、,\s]+$/, '').trim()) || `部屋${st.rooms.length + 1}`;
-  const jo = t.match(/([\d.]+)\s*[帖畳]/);
-  const ns = (t.replace(/([\d.]+)\s*[帖畳]/, '').match(/\d[\d,]*(\.\d+)?/g) || []).map((s) => parseFloat(s.replace(/,/g, ''))).map((v) => (v < 100 ? Math.round(v * 1000) : Math.round(v)));
-  const room = { id: '', name, wMm: 0, dMm: 0, areaM2: 0, chMm: 2400, count: 1, wall: { code: '', grade: 'mass' }, ceiling: { on: true }, floor: { type: 'none' }, confidence: 'medium' };
-  if (jo) { room.areaM2 = r2(parseFloat(jo[1]) * 1.62); if (ns[0]) room.chMm = ns[0]; }
-  else if (ns.length >= 2) { room.wMm = ns[0]; room.dMm = ns[1]; if (ns[2]) room.chMm = ns[2]; }
-  else return { reply: '「洋室 3640 2730 2400」(幅・奥行・天井高)か「トイレ 2帖」のように打ってください。', rooms: st.rooms };
-  return { reply: `${name}を拾いました。${ns[2] || (jo && ns[0]) ? '' : '天井高は2400で置いています。'}`, rooms: [...st.rooms, room], showSummary: true };
-}
-
-

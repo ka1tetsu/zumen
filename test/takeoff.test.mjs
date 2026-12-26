@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checks, cleanRoom, localReply, order, quote, settings0, snapshot, takeoff } from '../public/takeoff.js';
+import { checks, cleanRoom, order, quote, settings0, snapshot, takeoff } from '../public/takeoff.js';
 
 // SITE BOARD「材料の拾い出しのやり方4段階」の例の洋室:
 // 内法 3,640×2,730、天井高 2,400、扉 800×2,000、窓 1,600×1,100
@@ -91,7 +91,7 @@ test('チェック: 天井高の桁ちがい、mm のまま掛けた床面積を
   assert.match(c, /大きすぎます/);
 });
 
-test('AI の答えは、ありえない値を消してから使う', () => {
+test('ありえない値を消してから使う', () => {
   const r = cleanRoom({ name: 'a'.repeat(99), wMm: -5, dMm: 1e9, chMm: 'abc', count: 0, floor: { type: '大理石' }, doors: [{ wMm: 800, hMm: 0 }] }, new Set());
   assert.equal(r.name.length, 30);
   assert.equal(r.wMm, 0);
@@ -100,15 +100,6 @@ test('AI の答えは、ありえない値を消してから使う', () => {
   assert.equal(r.count, 1);
   assert.equal(r.floor.type, 'none');
   assert.deepEqual(r.doors, [], '高さ0の扉は捨てる');
-});
-
-test('AI なしでも「洋室 3640 2730 2400」「トイレ 2帖」を拾える', () => {
-  const st = site([]);
-  const a = localReply(st, '洋室 3640 2730 2400');
-  assert.equal(a.rooms[0].wMm, 3640);
-  assert.equal(a.rooms[0].chMm, 2400);
-  const b = localReply(st, 'トイレ 2帖');
-  assert.equal(b.rooms[0].areaM2, 3.24);
 });
 
 test('拾い出しのまとめ(会話に出すカード)', () => {

@@ -137,8 +137,11 @@ export function mergeNumbers(found, options = {}) {
   const minOverlap = options.minOverlap ?? 0.3;
   const kept = [];
   for (const f of [...found].sort((a, b) => b.conf - a.conf)) {
-    if (kept.some((k) => overlap(k.bbox, f.bbox) >= minOverlap)) continue;
-    kept.push(f);
+    const i = kept.findIndex((k) => overlap(k.bbox, f.bbox) >= minOverlap);
+    if (i < 0) { kept.push(f); continue; }
+    // 「730」と「2,730」のように、頭が落ちただけの違いなら、長いほうが正しい
+    const a = String(kept[i].mm); const b = String(f.mm);
+    if (b.length > a.length && b.endsWith(a) && f.conf >= 50) kept[i] = f;
   }
   kept.sort((a, b) => {
     const ra = Math.floor(a.bbox.y0 / rowHeight);

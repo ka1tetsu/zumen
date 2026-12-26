@@ -35,7 +35,7 @@ const server = http.createServer((req, res) => {
 await new Promise((ok) => { server.listen(0, ok); });
 const url = `http://localhost:${server.address().port}/bench.html`;
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
 try {
   const page = await browser.newPage();
   await page.goto(url);

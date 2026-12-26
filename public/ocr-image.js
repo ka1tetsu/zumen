@@ -130,3 +130,14 @@ export function rotateCanvas(src, deg) {
   x.drawImage(src, 0, 0);
   return c;
 }
+
+/** 縮めた canvas を返す。遠くの小さい字と近くの大きい字では、読みやすい大きさが違うため */
+export function scaleCanvas(src, k) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(src.width * k);
+  c.height = Math.round(src.height * k);
+  const x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}

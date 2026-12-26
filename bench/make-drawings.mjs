@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { chromium } from './playwright.mjs';
 const out = process.argv[2];
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
 const page = await browser.newPage();
 
 const VARIANTS = {

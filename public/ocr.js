@@ -6,7 +6,7 @@
  * 一度使えば Service Worker がキャッシュするので、次からは電波が無くても動く。
  */
 import { mergeNumbers, parseNumbers, toMm, unrotateBox } from './ocr-parse.js';
-import { normalizeIllumination, rotateCanvas, toCanvas } from './ocr-image.js';
+import { normalizeIllumination, rotateCanvas, scaleCanvas, toCanvas } from './ocr-image.js';
 
 const BASE = new URL('vendor/tesseract/', document.baseURI).href;
 
@@ -121,6 +121,8 @@ async function rereadTruncated(worker, canvas, n) {
  *
  * options (ふだんは既定のままでよい。精度の測定のために切り替えられるようにしてある)
  *   normalize  影・黄ばみをならす            既定 true
+ *   scales     何倍の大きさで読むか           既定 [1, 0.6]
+ *              近くで撮った大きい字は、縮めたほうがよく読める(bench/plans.mjs で 3/10 → 10/10)
  *   rotations  何度回して読むか               既定 [0, 90]
  *              0 = そのまま(横書き)、90 = JIS の縦書き(下から上へ読む)。
  *              270 を足すと上から下へ読む縦書きも拾うが、時間が 1.5 倍になる
@@ -128,22 +130,24 @@ async function rereadTruncated(worker, canvas, n) {
 export async function readNumbers(photos, onProgress, options = {}) {
   const normalize = options.normalize ?? true;
   const rotations = options.rotations ?? [0, 90];
+  const scales = options.scales ?? [1, 0.6];
 
   const worker = await getWorker(onProgress);
   const all = [];
-  const passes = photos.length * rotations.length;
+  const passes = photos.length * rotations.length * scales.length;
   let done = 0;
   for (let i = 0; i < photos.length; i++) {
     let base = await toCanvas(photos[i].dataUrl);
     if (normalize) base = normalizeIllumination(base);
 
     const found = [];
-    for (const deg of rotations) {
+    for (const [deg, scale] of rotations.flatMap((r) => scales.map((k) => [r, k]))) {
       if (onProgress) {
         const what = deg === 0 ? 'よこの 数字' : 'たての 数字';
         onProgress(`${photos.length > 1 ? `${i + 1}まいめ の ` : ''}${what}を よんでいます`, done / passes);
       }
-      const canvas = deg === 0 ? base : rotateCanvas(base, deg);
+      const sized = scale === 1 ? base : scaleCanvas(base, scale);
+      const canvas = deg === 0 ? sized : rotateCanvas(sized, deg);
       const { data } = await worker.recognize(canvas, {}, { blocks: true });
       const words = flattenWords(data.blocks);
       for (let n of parseNumbers(words, { rowHeight: 1 })) {
@@ -151,9 +155,10 @@ export async function readNumbers(photos, onProgress, options = {}) {
           n = await rereadTruncated(worker, canvas, n);
           if (!n) continue;
         }
+        const b = unrotateBox(n.bbox, canvas.width, canvas.height, deg);
         found.push({
           ...n,
-          bbox: unrotateBox(n.bbox, canvas.width, canvas.height, deg),
+          bbox: { x0: b.x0 / scale, y0: b.y0 / scale, x1: b.x1 / scale, y1: b.y1 / scale },
           rotated: deg !== 0,
         });
       }
@@ -167,6 +172,12 @@ export async function readNumbers(photos, onProgress, options = {}) {
   }
   if (onProgress) onProgress('できました', 1);
   return all;
+}
+
+/** 圏外でも読めるように、一式を先に取っておく(Service Worker がキャッシュする)。動かしはしない */
+export async function warm() {
+  const core = hasSimd() ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js';
+  for (const f of ['tesseract.min.js', 'worker.min.js', core, 'lang/eng.traineddata.gz']) await fetch(`${BASE}${f}`);
 }
 
 /** 使い終わったら片づける(メモリの少ない端末のため) */
