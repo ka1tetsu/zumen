@@ -98,7 +98,7 @@ function setupCard() {
     el('li', null, '「単価・設定」の AI の欄に貼る(この端末だけに保存します)'), el('li', null, 'モデルを選ぶ'));
   const go = el('button', 'go2', 'AI の設定を開く'); go.type = 'button'; go.onclick = () => openPanel('settings');
   const sg = el('div', 'sugs');
-  for (const [t, f] of [['例を見る', runExample], ['帖数でざっと出す', () => fill('洋室 6帖 天井高2400 張替え')]]) { const x = el('button', null, t); x.type = 'button'; x.onclick = f; sg.append(x); }
+  for (const [t, f] of [['例を見る', runExample], ['帖数でざっと出す', () => fill('洋室 6帖 天井高2400 張替え')], ...(installEvent ? [['ホーム画面に追加', install]] : [])]) { const x = el('button', null, t); x.type = 'button'; x.onclick = f; sg.append(x); }
   c.append(ol, go, el('div', 'fine', 'AI を入れなくても「洋室 3640 2730 2400」「トイレ 2帖」のように打てば、ページだけで拾います。'), sg);
   return c;
 }
@@ -113,6 +113,7 @@ function render() {
     th.append(el('h2', null, st.site.name ? `${st.site.name}、どこから拾いますか` : 'どの現場を拾いますか'));
     if (!aiReady()) th.append(setupCard());
     const sugs = [['図面の写真を送る', () => $('pic').click()], ['例を見る', runExample], ['帖数でざっと出す', () => fill('洋室 6帖 天井高2400 張替え')], ['単価を設定する', () => openPanel('settings')]];
+    if (installEvent) sugs.push(['ホーム画面に追加', install]);
     for (const [t, f] of aiReady() ? sugs : sugs.slice(1)) { const b = el('button', null, t); b.type = 'button'; b.onclick = f; fs.append(b); }
   }
   const lastA = st.messages.map((m) => m.role).lastIndexOf('assistant');
@@ -172,7 +173,7 @@ function renderSites() {
 $('scroll').addEventListener('scroll', () => { const s = $('scroll'); stickBottom = s.scrollHeight - s.scrollTop - s.clientHeight < 80; });
 
 /* ===== 送る ===== */
-function history(userText, images) {
+function chatHistory(userText, images) {
   const past = st.messages.slice(0, -1).filter((m) => !m.local && !m.error && m.text).slice(-16).map((m) => ({
     role: m.role === 'user' ? 'user' : 'assistant',
     content: m.role === 'user' && m.thumbs && m.thumbs.length ? `${m.text}\n(図面の写真を添えた)` : m.text,
@@ -206,7 +207,7 @@ async function send(text, reuseImages) {
   try {
     const out = await runAgent({
       provider: ai().provider, key: ai().keys[ai().provider], model: ai().models[ai().provider],
-      history: history(body, images), st, signal: busy.signal,
+      history: chatHistory(body, images), st, signal: busy.signal,
       onStep: (s) => { live.steps.push({ label: s.label, bad: !!(s.result && s.result.error) }); render(); },
     });
     const changed = out.steps.some((s) => ['upsert_rooms', 'remove_rooms', 'set_settings', 'set_site'].includes(s.name));
@@ -269,8 +270,23 @@ function runExample() {
 
 /* ===== 書類パネル ===== */
 const TABS = [['takeoff', '拾い出し表'], ['order', '発注'], ['quote', '見積'], ['check', 'チェック'], ['settings', '設定']];
-function openPanel(k) { tab = k; $('panel').hidden = false; closeDrawer(); renderPanel(); }
-function closePanel() { $('panel').hidden = true; }
+function openPanel(k) { tab = k; $('panel').hidden = false; overlayOpened(); closeDrawer(); renderPanel(); }
+function closePanel() { $('panel').hidden = true; overlayClosed(); }
+
+/*
+ * Android の「戻る」: 書類パネル・現場一覧・確認を開いているときは、それを閉じるだけにする。
+ * 何か開いたら履歴を1つ積み、戻るで全部閉じる。画面のボタンで閉じたときは、積んだ履歴を自分で戻しておく。
+ */
+let overlayEntry = false, ignorePop = false;
+const anyOverlay = () => !$('panel').hidden || $('app').classList.contains('drawer') || !$('confirm').hidden;
+function overlayOpened() { if (!overlayEntry) { overlayEntry = true; history.pushState({ overlay: 1 }, ''); } }
+function overlayClosed() { if (overlayEntry && !anyOverlay()) { overlayEntry = false; ignorePop = true; history.back(); } }
+window.addEventListener('popstate', () => {
+  if (ignorePop) { ignorePop = false; return; }
+  if (!overlayEntry) return;
+  overlayEntry = false;
+  $('panel').hidden = true; $('app').classList.remove('drawer'); $('confirm').hidden = true;
+});
 function rowsList(items) { const ul = el('ul', 'rows'); items.forEach((it) => ul.append(it)); return ul; }
 function rowEl(t, sub, q, unit, f, bad) {
   const li = el('li'); const a = el('div', 't', t); if (sub) a.append(' ', el('small', null, sub));
@@ -423,23 +439,23 @@ $('docsBtn').onclick = () => openPanel('takeoff');
 $('closePanel').onclick = closePanel;
 document.querySelectorAll('[data-doc]').forEach((b) => { b.onclick = () => openPanel(b.dataset.doc); });
 const wide = () => matchMedia('(min-width:900px)').matches;
-function closeDrawer() { $('app').classList.remove('drawer'); }
+function closeDrawer() { if (!$('app').classList.contains('drawer')) return; $('app').classList.remove('drawer'); overlayClosed(); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!$('panel').hidden) closePanel(); else closeDrawer(); } });
-$('showSide').onclick = () => { if (wide()) $('app').classList.toggle('hideSide'); else $('app').classList.add('drawer'); };
+$('showSide').onclick = () => { if (wide()) $('app').classList.toggle('hideSide'); else { $('app').classList.add('drawer'); overlayOpened(); } };
 $('hideSide').onclick = () => { if (wide()) $('app').classList.add('hideSide'); else closeDrawer(); };
 $('scrim').onclick = closeDrawer;
 $('newSite').onclick = () => {
   if (busy) return;
   if (!st.messages.length && !st.rooms.length) { closeDrawer(); $('msg').focus(); return; }
-  st = newSite(); store.sites.push(st); store.cur = st.id; bind(); save(); closeDrawer(); closePanel(); render();
+  st = newSite(); store.sites.push(st); store.cur = st.id; bind(); save(); $('panel').hidden = true; closeDrawer(); overlayClosed(); render();
 };
-$('delSite').onclick = () => { if (busy) return; $('confirmText').textContent = `「${$('title').textContent}」の会話と拾い出しを消しますか。`; $('confirm').hidden = false; };
-$('cancelC').onclick = () => { $('confirm').hidden = true; };
+$('delSite').onclick = () => { if (busy) return; $('confirmText').textContent = `「${$('title').textContent}」の会話と拾い出しを消しますか。`; $('confirm').hidden = false; overlayOpened(); };
+$('cancelC').onclick = () => { $('confirm').hidden = true; overlayClosed(); };
 $('okC').onclick = () => {
   store.sites = store.sites.filter((x) => x !== st);
   st = [...store.sites].sort((a, b) => b.updated - a.updated)[0] || newSite();
   if (!store.sites.includes(st)) store.sites.push(st);
-  store.cur = st.id; bind(); save(); $('confirm').hidden = true; closePanel(); render();
+  store.cur = st.id; bind(); save(); $('confirm').hidden = true; $('panel').hidden = true; overlayClosed(); render();
 };
 
 /* 声で入力(Android の Chrome などで使える端末だけ) */
@@ -456,6 +472,22 @@ if (SR) {
   };
 }
 
+/* ===== ホーム画面に追加(Android の Chrome などが、入れられると知らせたときだけ出す) ===== */
+let installEvent = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; $('installBtn').hidden = false; render(); });
+window.addEventListener('appinstalled', () => { installEvent = null; $('installBtn').hidden = true; render(); });
+async function install() {
+  if (!installEvent) return;
+  const e = installEvent; installEvent = null;
+  try { await e.prompt(); await e.userChoice; } catch { /* 出せなかったときは何もしない */ }
+  $('installBtn').hidden = true; render();
+}
+$('installBtn').onclick = () => { closeDrawer(); install(); };
+
 /* ===== 起動 ===== */
+// 圏外でも開けるように、更新が届くように(sw.js の中身は画面ネット優先・OCR 一式キャッシュ優先)
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* 無くても動く */ });
+}
 if (wide() && !store.sites.some((x) => x !== st)) $('app').classList.add('hideSide');
 render(); syncSend();
