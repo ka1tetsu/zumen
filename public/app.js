@@ -109,7 +109,24 @@ function go(name) {
   if (name === 'result') renderResult();
   if (name === 'history') renderHistory();
   if (name === 'settings') renderSettings();
+  syncHistory(name);
 }
+
+/*
+ * Android の「戻る」: ホーム以外の画面にいるあいだは履歴を1つ積んでおき、
+ * 戻るが押されたら左上の「もどる」と同じ動きをする(アプリが閉じないように)。
+ */
+let inApp = false, ignorePop = false;
+function syncHistory(name) {
+  if (name !== 'home' && !inApp) { inApp = true; history.pushState({ app: 1 }, ''); }
+  else if (name === 'home' && inApp) { inApp = false; ignorePop = true; history.back(); }
+}
+window.addEventListener('popstate', () => {
+  if (ignorePop) { ignorePop = false; return; }
+  if (!inApp) return;
+  inApp = false;
+  if (current !== 'home') $('#backBtn').click();
+});
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-go]');

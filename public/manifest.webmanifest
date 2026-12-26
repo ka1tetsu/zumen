@@ -1,16 +1,29 @@
 {
-  "name": "クロスけいさん機",
+  "id": "./",
+  "name": "クロス計算",
   "short_name": "クロス計算",
-  "description": "図面の写真から、壁紙(クロス)の必要ロール数を計算します",
+  "description": "内装の図面計算(クロスの拾い出し・発注・見積)を、AI に相談しながら進めます",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#f4f6f9",
-  "theme_color": "#0b3d91",
+  "background_color": "#faf9f5",
+  "theme_color": "#faf9f5",
   "lang": "ja",
+  "dir": "ltr",
+  "categories": ["business", "productivity", "utilities"],
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "写真から数字を読む(AIなし)",
+      "short_name": "写真から読む",
+      "url": "classic.html",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }
